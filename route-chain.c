@@ -583,6 +583,7 @@ static __attribute__((noreturn)) void* loop(void* arg) {
     DIE();
 }
 
+#ifndef ROUTE_CHAIN_TEST
 int main(int argc, char* argv[]) {
     int cpus = sysconf(_SC_NPROCESSORS_ONLN);
     if (cpus <= 0) { cpus = 1; }
@@ -641,3 +642,4 @@ int main(int argc, char* argv[]) {
     /* Don't need to free anything, since OS will clean up after we exit */
     return 0;
 }
+#endif
