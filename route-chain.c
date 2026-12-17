@@ -197,21 +197,21 @@ static inline void checksum_diff(uint16_t* field, const uint32_t diff) {
 }
 
 /* find configured ip block to create response */
-static inline uint32_t find_matching_ipv4_block(struct pkt* pkt) {
+static inline uint32_t find_matching_ipv4_block(const uint32_t daddr) {
     for (uint32_t i = 0; i < ip_blks_len; i++) {
         if (ip_blks[i].af != AF_INET) continue;
 
-        uint32_t masked_daddr = ntohl(pkt->ipv4_hdr.daddr) & (0xffffffff << (32 - ip_blks[i].prefix_len));
+        uint32_t masked_daddr = ntohl(daddr) & (0xffffffff << (32 - ip_blks[i].prefix_len));
         uint32_t masked_ipblk = ntohl(ip_blks[i].addr_v4) & (0xffffffff << (32 - ip_blks[i].prefix_len));
         if (masked_daddr != masked_ipblk) continue;
-        if (pkt->ipv4_hdr.daddr < ip_blks[i].addr_v4) continue;
+        if (daddr < ip_blks[i].addr_v4) continue;
 
         return ip_blks[i].addr_v4;
     }
     return 0;
 }
 
-static inline bool find_matching_ipv6_block(struct pkt* pkt, struct in6_addr* addr) {
+static inline bool find_matching_ipv6_block(const struct in6_addr* daddr, struct in6_addr* addr) {
     /* find configured ip block, create response */
     for (uint32_t i = 0; i < ip_blks_len; i++) {
         if (ip_blks[i].af != AF_INET6) continue;
@@ -220,49 +220,48 @@ static inline bool find_matching_ipv6_block(struct pkt* pkt, struct in6_addr* ad
         uint32_t masked_ipblk;
 
         if (ip_blks[i].prefix_len <= 32) {
-            masked_daddr = ntohl(pkt->ipv6_hdr.ip6_dst.s6_addr32[0]) & (0xffffffff << (32 - ip_blks[i].prefix_len));
+            masked_daddr = ntohl(daddr->s6_addr32[0]) & (0xffffffff << (32 - ip_blks[i].prefix_len));
             masked_ipblk = ntohl(ip_blks[i].addr_v6[0]) & (0xffffffff << (32 - ip_blks[i].prefix_len));
             if (masked_daddr != masked_ipblk) continue;
-            if (pkt->ipv6_hdr.ip6_dst.s6_addr32[0] < ip_blks[i].addr_v6[0]) continue;
+            if (daddr->s6_addr32[0] < ip_blks[i].addr_v6[0]) continue;
         } else {
-            masked_daddr = pkt->ipv6_hdr.ip6_dst.s6_addr32[0];
+            masked_daddr = daddr->s6_addr32[0];
             masked_ipblk = ip_blks[i].addr_v6[0];
             if (masked_daddr != masked_ipblk) continue;
-            if (pkt->ipv6_hdr.ip6_dst.s6_addr32[0] < ip_blks[i].addr_v6[0]) continue;
+            if (daddr->s6_addr32[0] < ip_blks[i].addr_v6[0]) continue;
         }
 
         if (ip_blks[i].prefix_len > 32) {
             if (ip_blks[i].prefix_len <= 64) {
-                masked_daddr = ntohl(pkt->ipv6_hdr.ip6_dst.s6_addr32[1]) & (0xffffffff << (64 - ip_blks[i].prefix_len));
+                masked_daddr = ntohl(daddr->s6_addr32[1]) & (0xffffffff << (64 - ip_blks[i].prefix_len));
                 masked_ipblk = ntohl(ip_blks[i].addr_v6[1]) & (0xffffffff << (64 - ip_blks[i].prefix_len));
                 if (masked_daddr != masked_ipblk) continue;
-                if (pkt->ipv6_hdr.ip6_dst.s6_addr32[1] < ip_blks[i].addr_v6[1]) continue;
+                if (daddr->s6_addr32[1] < ip_blks[i].addr_v6[1]) continue;
             } else {
-                masked_daddr = pkt->ipv6_hdr.ip6_dst.s6_addr32[1];
+                masked_daddr = daddr->s6_addr32[1];
                 masked_ipblk = ip_blks[i].addr_v6[1];
                 if (masked_daddr != masked_ipblk) continue;
-                if (pkt->ipv6_hdr.ip6_dst.s6_addr32[1] < ip_blks[i].addr_v6[1]) continue;
+                if (daddr->s6_addr32[1] < ip_blks[i].addr_v6[1]) continue;
             }
         }
 
         if (ip_blks[i].prefix_len > 64) {
             if (ip_blks[i].prefix_len <= 96) {
-                masked_daddr = ntohl(pkt->ipv6_hdr.ip6_dst.s6_addr32[2]) & (0xffffffff << (96 - ip_blks[i].prefix_len));
+                masked_daddr = ntohl(daddr->s6_addr32[2]) & (0xffffffff << (96 - ip_blks[i].prefix_len));
                 masked_ipblk = ntohl(ip_blks[i].addr_v6[2]) & (0xffffffff << (96 - ip_blks[i].prefix_len));
                 if (masked_daddr != masked_ipblk) continue;
-                if (pkt->ipv6_hdr.ip6_dst.s6_addr32[2] < ip_blks[i].addr_v6[2]) continue;
+                if (daddr->s6_addr32[2] < ip_blks[i].addr_v6[2]) continue;
 
             } else {
-                masked_daddr = ntohl(pkt->ipv6_hdr.ip6_dst.s6_addr32[2]);
+                masked_daddr = ntohl(daddr->s6_addr32[2]);
                 masked_ipblk = ntohl(ip_blks[i].addr_v6[2]);
                 if (masked_daddr != masked_ipblk) continue;
-                if (pkt->ipv6_hdr.ip6_dst.s6_addr32[2] < ip_blks[i].addr_v6[2]) continue;
+                if (daddr->s6_addr32[2] < ip_blks[i].addr_v6[2]) continue;
 
-                masked_daddr
-                    = ntohl(pkt->ipv6_hdr.ip6_dst.s6_addr32[3]) & (0xffffffff << (128 - ip_blks[i].prefix_len));
+                masked_daddr = ntohl(daddr->s6_addr32[3]) & (0xffffffff << (128 - ip_blks[i].prefix_len));
                 masked_ipblk = ntohl(ip_blks[i].addr_v6[3]) & (0xffffffff << (128 - ip_blks[i].prefix_len));
                 if (masked_daddr != masked_ipblk) continue;
-                if (pkt->ipv6_hdr.ip6_dst.s6_addr32[3] < ip_blks[i].addr_v6[3]) continue;
+                if (daddr->s6_addr32[3] < ip_blks[i].addr_v6[3]) continue;
             }
         }
 
@@ -518,7 +517,10 @@ static inline void reply_icmp6_ttl_exceeded(struct pkt* pkt, uint32_t pkt_len, i
 
 static inline void handle_pkt(struct pkt* pkt, uint32_t pkt_len, int fd) {
     if (pkt->ipv4_hdr.version == 4 && pkt->ipv4_hdr.ihl == 5) {
-        uint32_t base_addr = find_matching_ipv4_block(pkt);
+        /* Replying to a source inside a handled block would route the reply back into this interface */
+        if (find_matching_ipv4_block(pkt->ipv4_hdr.saddr) != 0) { return; }
+
+        uint32_t base_addr = find_matching_ipv4_block(pkt->ipv4_hdr.daddr);
         uint32_t timeout_addr;
         if (base_addr == 0) {
             /* No matching address found */
@@ -536,7 +538,11 @@ static inline void handle_pkt(struct pkt* pkt, uint32_t pkt_len, int fd) {
         }
     } else if (((pkt->ipv6_hdr.ip6_flow & 0xf0) >> 4) == 6) {
         struct in6_addr base_addr, timeout_addr;
-        if (!find_matching_ipv6_block(pkt, &base_addr)) {
+
+        /* Replying to a source inside a handled block would route the reply back into this interface */
+        if (find_matching_ipv6_block(&pkt->ipv6_hdr.ip6_src, &timeout_addr)) { return; }
+
+        if (!find_matching_ipv6_block(&pkt->ipv6_hdr.ip6_dst, &base_addr)) {
             /* No matching address found */
             return;
         }
