@@ -517,8 +517,10 @@ static inline void reply_icmp6_ttl_exceeded(struct pkt* pkt, uint32_t pkt_len, i
 
 static inline void handle_pkt(struct pkt* pkt, uint32_t pkt_len, int fd) {
     if (pkt->ipv4_hdr.version == 4 && pkt->ipv4_hdr.ihl == 5) {
-        /* Replying to a source inside a handled block would route the reply back into this interface */
-        if (find_matching_ipv4_block(pkt->ipv4_hdr.saddr) != 0) { return; }
+        /* Replying to a source inside a handled block would route the reply back into this interface,
+         * unless the source is this interface's own address */
+        uint32_t src_base = find_matching_ipv4_block(pkt->ipv4_hdr.saddr);
+        if (src_base != 0 && src_base != pkt->ipv4_hdr.saddr) { return; }
 
         uint32_t base_addr = find_matching_ipv4_block(pkt->ipv4_hdr.daddr);
         uint32_t timeout_addr;
@@ -537,10 +539,15 @@ static inline void handle_pkt(struct pkt* pkt, uint32_t pkt_len, int fd) {
             reply_icmp_unreachable(pkt, pkt_len, fd);
         }
     } else if (((pkt->ipv6_hdr.ip6_flow & 0xf0) >> 4) == 6) {
-        struct in6_addr base_addr, timeout_addr;
+        struct in6_addr base_addr, timeout_addr, src_base;
 
-        /* Replying to a source inside a handled block would route the reply back into this interface */
-        if (find_matching_ipv6_block(&pkt->ipv6_hdr.ip6_src, &timeout_addr)) { return; }
+        /* Replying to a source inside a handled block would route the reply back into this interface,
+         * unless the source is this interface's own address */
+        if (find_matching_ipv6_block(&pkt->ipv6_hdr.ip6_src, &src_base)
+            && memcmp(&src_base, &pkt->ipv6_hdr.ip6_src, IPV6_ADDR_LEN) != 0)
+        {
+            return;
+        }
 
         if (!find_matching_ipv6_block(&pkt->ipv6_hdr.ip6_dst, &base_addr)) {
             /* No matching address found */
